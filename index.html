@@ -40,6 +40,8 @@
   h1 { font-size: 15px; font-weight: 500; margin: 0; }
   .intro { display: grid; gap: 4px; }
   .intro p { margin: 0; color: var(--muted); }
+  /* A quiet, live candlestick tape above the name. */
+  .tape { display: block; width: 100%; height: 64px; margin-bottom: 20px; }
   h2 { font-size: 15px; font-weight: 400; color: var(--muted); margin: 0 0 10px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   a { color: inherit; text-decoration: none; }
@@ -73,8 +75,9 @@
 <body>
 <main>
   <section class="intro">
+    <canvas id="tape" class="tape" aria-hidden="true"></canvas>
     <h1>Nikhil Ram Ganapathy Ram</h1>
-    <p>Front-end engineer in Chennai. I build iPhone, iPad and Mac apps with Claude Code, and trade crypto.</p>
+    <p>App developer and front-end engineer, Chennai</p>
   </section>
 
   <section>
@@ -122,5 +125,72 @@
     </ul>
   </section>
 </main>
+<script>
+  // Candlestick tape: a random walk drawn as candles. A new candle prints every ~1.5 s and the
+  // last one flickers like a live price. Still (fully drawn) when the viewer prefers reduced motion.
+  (() => {
+    const c = document.getElementById("tape"), ctx = c.getContext("2d");
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const W = 9, GAP = 5;                       // candle width and spacing, in CSS px
+    let candles = [], price = 100, live, w = 0, h = 0, shift = 0;
+
+    const next = (open) => {
+      const drift = (Math.random() - 0.48) * 3.2;
+      const close = open + drift;
+      return { open, close, high: Math.max(open, close) + Math.random() * 1.4, low: Math.min(open, close) - Math.random() * 1.4 };
+    };
+    const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+    function size() {
+      const dpr = devicePixelRatio || 1;
+      w = c.clientWidth; h = c.clientHeight;
+      c.width = w * dpr; c.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.ceil(w / (W + GAP)) + 1;
+      while (candles.length < n) { const k = next(price); candles.push(k); price = k.close; }
+      live = { ...candles.at(-1) };
+      draw();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+      const all = [...candles.slice(0, -1), live];
+      const lo = Math.min(...all.map((k) => k.low)), hi = Math.max(...all.map((k) => k.high));
+      const y = (p) => 6 + (1 - (p - lo) / (hi - lo || 1)) * (h - 12);
+      const ink = css("--ink"), up = css("--muted"), accent = css("--accent");
+      const startX = w - all.length * (W + GAP) + GAP - shift;
+      all.forEach((k, i) => {
+        const x = startX + i * (W + GAP), last = i === all.length - 1;
+        const rising = k.close >= k.open;
+        ctx.strokeStyle = ctx.fillStyle = last ? accent : rising ? up : ink;
+        ctx.globalAlpha = last ? 1 : 0.35 + 0.65 * (i / all.length);   // fade toward the left
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x + W / 2, y(k.high)); ctx.lineTo(x + W / 2, y(k.low)); ctx.stroke();
+        const top = y(Math.max(k.open, k.close)), bh = Math.max(1, Math.abs(y(k.open) - y(k.close)));
+        if (rising) { ctx.fillStyle = css("--bg"); ctx.fillRect(x, top, W, bh); ctx.strokeRect(x + 0.5, top + 0.5, W - 1, bh - 1); }
+        else ctx.fillRect(x, top, W, bh);
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    size();
+    addEventListener("resize", size);
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+    if (still) return;
+
+    // The live candle ticks; every ~1.5 s it closes, the tape slides left and a new one opens.
+    let ticks = 0;
+    setInterval(() => {
+      const base = candles.at(-1);
+      live.close += (Math.random() - 0.5) * 0.9;
+      live.high = Math.max(live.high, live.close); live.low = Math.min(live.low, live.close);
+      if (++ticks % 6 === 0) {
+        candles[candles.length - 1] = live;
+        const k = next(live.close); candles.push(k); live = { ...k, close: k.open, high: k.open, low: k.open };
+        if (candles.length > Math.ceil(w / (W + GAP)) + 2) candles.shift();
+      }
+      draw();
+    }, 250);
+  })();
+</script>
 </body>
 </html>
