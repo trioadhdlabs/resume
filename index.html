@@ -38,10 +38,12 @@
   }
   main { max-width: 560px; margin: 0 auto; padding-block: 88px 96px; display: grid; gap: 44px; }
   h1 { font-size: 15px; font-weight: 500; margin: 0; }
-  .intro { display: grid; gap: 4px; }
+  .intro { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .who { display: grid; gap: 4px; min-width: 0; }
   .intro p { margin: 0; color: var(--muted); }
-  /* A quiet, live candlestick tape above the name. */
-  .tape { display: block; width: 100%; height: 64px; margin-bottom: 20px; }
+  /* A small, live candlestick tape to the right of the name. */
+  .tape { display: block; flex: none; width: 128px; height: 44px; }
+  @media (max-width: 420px) { .tape { width: 80px; height: 36px; } }
   h2 { font-size: 15px; font-weight: 400; color: var(--muted); margin: 0 0 10px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   a { color: inherit; text-decoration: none; }
@@ -75,9 +77,11 @@
 <body>
 <main>
   <section class="intro">
+    <div class="who">
+      <h1>Nikhil Ram Ganapathy Ram</h1>
+      <p>App developer and front-end engineer, Chennai</p>
+    </div>
     <canvas id="tape" class="tape" aria-hidden="true"></canvas>
-    <h1>Nikhil Ram Ganapathy Ram</h1>
-    <p>App developer and front-end engineer, Chennai</p>
   </section>
 
   <section>
@@ -131,7 +135,7 @@
   (() => {
     const c = document.getElementById("tape"), ctx = c.getContext("2d");
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const W = 9, GAP = 5;                       // candle width and spacing, in CSS px
+    const W = 5, GAP = 3;                      // candle width and spacing, in CSS px
     let candles = [], price = 100, live, w = 0, h = 0, shift = 0;
 
     const next = (open) => {
@@ -155,7 +159,7 @@
       ctx.clearRect(0, 0, w, h);
       const all = [...candles.slice(0, -1), live];
       const lo = Math.min(...all.map((k) => k.low)), hi = Math.max(...all.map((k) => k.high));
-      const y = (p) => 6 + (1 - (p - lo) / (hi - lo || 1)) * (h - 12);
+      const y = (p) => 3 + (1 - (p - lo) / (hi - lo || 1)) * (h - 6);
       const ink = css("--ink"), up = css("--muted"), accent = css("--accent");
       const startX = w - all.length * (W + GAP) + GAP - shift;
       all.forEach((k, i) => {
